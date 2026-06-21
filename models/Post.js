@@ -12,6 +12,11 @@ const postSchema = new mongoose.Schema(
       required: true
     },
 
+    imageUrl: {
+      type: String,
+      default: ""
+    },
+
     authorId: {
       type: mongoose.Schema.Types.ObjectId,
       ref: "User",

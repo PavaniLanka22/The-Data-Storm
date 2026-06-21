@@ -1,5 +1,10 @@
 require("dotenv").config();
 
+const upload = require("./middleware/upload");
+const cloudinary = require("./config/cloudinary");
+
+const streamifier = require("streamifier");
+
 const express = require("express");
 const mongoose = require("mongoose");
 const cors = require("cors");
@@ -49,22 +54,73 @@ app.get("/health", (req, res) => {
 });
 
 // CREATE USER
-app.post("/users", async (req, res) => {
-  try {
-    const user = await User.create(req.body);
+app.post(
+  "/posts",
+  upload.single("thumbnail"),
+  async (req, res) => {
+    try {
+      const {
+        title,
+        content,
+        authorId
+      } = req.body;
 
-    res.status(201).json({
-      success: true,
-      message: "User Created Successfully",
-      data: user
-    });
-  } catch (error) {
-    res.status(500).json({
-      success: false,
-      error: error.message
-    });
+      let imageUrl = "";
+
+      if (req.file) {
+        const uploadResult =
+          await new Promise(
+            (resolve, reject) => {
+              const stream =
+                cloudinary.uploader.upload_stream(
+                  {
+                    folder:
+                      "cine-stream-reviews"
+                  },
+                  (error, result) => {
+                    if (error)
+                      reject(error);
+
+                    resolve(result);
+                  }
+                );
+
+              streamifier
+                .createReadStream(
+                  req.file.buffer
+                )
+                .pipe(stream);
+            }
+          );
+
+        imageUrl =
+          uploadResult.secure_url;
+      }
+
+      const post =
+        await Post.create({
+          title,
+          content,
+          authorId,
+          imageUrl
+        });
+
+      res.status(201).json({
+        success: true,
+        message:
+          "Post Created Successfully",
+        data: post
+      });
+    } catch (error) {
+      console.error(error);
+
+      res.status(500).json({
+        success: false,
+        error: error.message
+      });
+    }
   }
-});
+);
 
 // GET ALL USERS
 app.get("/users", async (req, res) => {
